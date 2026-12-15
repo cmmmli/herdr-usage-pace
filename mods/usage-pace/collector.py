@@ -152,7 +152,44 @@ class JsonProcess:
         self.process.stdout.close()
 
 
+def fetch_antigravity_cli(executable, state):
+    """Use agy's quota command with its own login, without starting a model turn."""
+    from google_api import antigravity_rows
+    proc = JsonProcess([executable, 'usage', '--output-format', 'stream-json'], state)
+    try:
+        message = proc.receive(lambda m: m.get('event') == 'result')
+        result = message.get('result') or {}
+        command = result.get('command') or {}
+        if result.get('status') != 'SUCCESS' or command.get('name') != 'usage':
+            raise RuntimeError('Antigravity CLI usage unavailable; check agy login and connection')
+        groups = []
+        for group in (command.get('data') or {}).get('groups') or []:
+            buckets = []
+            for bucket in group.get('buckets') or []:
+                buckets.append(dict(
+                    displayName={'weekly': '7d', '5h': '5h'}.get(
+                        bucket.get('window'), bucket.get('name') or bucket.get('id') or 'Window'),
+                    remainingFraction=bucket.get('remaining_fraction'),
+                    disabled=bucket.get('disabled', False),
+                    resetTime=bucket.get('reset_time'),
+                    description=bucket.get('description')))
+            groups.append(dict(displayName=group.get('name'), buckets=buckets))
+        rows = antigravity_rows(dict(groups=groups))
+        rows = [dict(row, resets_at=timestamp(row.get('resets_at'))) for row in rows]
+        return dict(name='Antigravity', windows=rows, plan=None,
+                    observed_at=time.time(), error=None)
+    finally:
+        proc.close()
+
+
 def fetch(name, state):
+    if name == 'Antigravity':
+        try:
+            agy = binary('agy')
+        except RuntimeError:
+            agy = None
+        if agy:
+            return fetch_antigravity_cli(agy, state)
     if name in ('Gemini chat', 'Antigravity'):
         from google_api import fetch_antigravity, fetch_gemini
         data = fetch_gemini() if name == 'Gemini chat' else fetch_antigravity()
@@ -250,7 +287,7 @@ def main():
     names = ['Codex', 'Claude', 'Gemini chat', 'Antigravity']
     parser.add_argument('--providers', nargs='*', choices=names, default=names)
     parser.add_argument('--state', type=Path, default=Path(os.environ.get(
-        'HERDR_APP_HOME', str(Path.home() / '.config/herdr-app'))) / 'data/plan-usage')
+        'HERDR_APP_HOME', str(Path.home() / '.config/herdr-app'))) / 'data/usage-pace')
     args = parser.parse_args()
     args.state.mkdir(parents=True, exist_ok=True, mode=0o700)
     def read_provider(name):
