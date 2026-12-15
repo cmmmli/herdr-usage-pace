@@ -11,19 +11,22 @@
 - 行をクリックすると、正確な値・リセット日時・最終取得日時を表示。
 - モデルごとの制限は別行。共通枠とモデル枠は合算しない。
 
-## 配置と管理
+## インストールと更新
 
-ソースはこのフォルダで管理し、個人用 `~/.config/herdr-app/mods/usage-pace/` にコピーする。
-Herdr 配布物・Agent Deck・既存 `plan-usage` を変更しない。
-別レイアウト `my-main-pace` は `my-main-usage` のコピーから作り、利用枠パネルだけを置き換える。
-戻す場合は `herdr-app do layout.switch --name my-main-usage`。
-
-初回インストール（既存の同名ファイルがあれば中断）：
+[jmalicki/herdr-mod-ai-usage](https://github.com/jmalicki/herdr-mod-ai-usage) の fork。upstream へ PR は出さない。
 
 ```sh
-python3 install.py
-herdr-app check ~/.config/herdr-app/mods/usage-pace
-herdr-app do layout.switch --name my-main-pace
+git clone git@github.com:cmmmli/herdr-usage-pace.git
+cd herdr-usage-pace
+python3 install.py   # 更新時も git pull のあと同じコマンド
+```
+
+`install.py` は `mods/usage-pace/` を `~/.config/herdr-app/mods/usage-pace/` にコピーし、
+古いファイルを消して `herdr-app check` を実行する。Herdr が生成する `gpui-kit.d.ts` と `jsconfig.json` は残す。
+レイアウトには触れない。パネルは個人用レイアウト（`my-main` など）のサイドバー列に次のブロックを足して置く：
+
+```json
+{"id": "usage-pace-panel", "type": "block", "size": {"px": 560}, "min": 80, "max": 700, "content": {"mod": "usage-pace"}}
 ```
 
 キャッシュは `~/.config/herdr-app/data/usage-pace/`。利用枠のみを保存し、認証情報は保存しない。
@@ -39,11 +42,6 @@ node --test tests/model.test.mjs
 /usr/bin/python3 -m unittest discover -s tests -v
 ```
 
-2026-12-14 の確認結果：JavaScript 7件、Python 23件のテスト成功。
-起動中の Herdr で3サービスの取得、週間目安線、超過部分、全行の表示を確認し、`status.errors` は空。
-既存 Agent Deck / plan-usage / レイアウト / キー設定の28ファイルはハッシュ一致、既存9ターミナルも維持。
-専用 `herdr-app check` はこの実行環境の macOS launchd / NSWorkspace 制限で起動できず、未完了。
-通常の端末から上記 check コマンドを実行すれば再検証できる。
 
 ## 出典
 

@@ -1,6 +1,6 @@
-import copy
 import importlib.util
 from pathlib import Path
+import tempfile
 import unittest
 
 spec = importlib.util.spec_from_file_location('pace_install', Path(__file__).resolve().parents[1] / 'install.py')
@@ -9,18 +9,24 @@ spec.loader.exec_module(installer)
 
 
 class InstallTests(unittest.TestCase):
-    def test_clone_only_changes_usage_panel(self):
-        base = {'cloned_from': {'name': 'main'}, 'children': [
-            {'id': 'deck', 'content': {'mod': 'agent-deck'}},
-            {'id': 'plan-usage-panel', 'content': {'mod': 'plan-usage'}, 'size': {'px': 310}},
-        ]}
-        original = copy.deepcopy(base)
-        result = installer.prepare_layout(base)
-        self.assertEqual(base, original)
-        self.assertEqual(result['children'][0], base['children'][0])
-        self.assertEqual(result['children'][1]['content'], {'mod': 'usage-pace'})
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.source = Path(tmp.name) / 'source'
+        self.dest = Path(tmp.name) / 'dest'
+        self.source.mkdir()
+        for name in ['main.js', 'mod.json', 'collector.py', 'x.pyc', '.DS_Store']:
+            (self.source / name).write_text('')
+        (self.source / '__pycache__').mkdir()
 
-    def test_missing_or_duplicate_panel_aborts(self):
-        for children in [[], [{'id': 'plan-usage-panel', 'content': {'mod': 'plan-usage'}} for _ in range(2)]]:
-            with self.assertRaises(RuntimeError):
-                installer.prepare_layout({'children': children})
+    def test_fresh_install_copies_mod_files_only(self):
+        copy, remove = installer.plan(self.source, self.dest)
+        self.assertEqual(copy, ['collector.py', 'main.js', 'mod.json'])
+        self.assertEqual(remove, [])
+
+    def test_update_removes_stale_files_but_keeps_generated_ones(self):
+        self.dest.mkdir()
+        for name in ['main.js', 'old.js', 'gpui-kit.d.ts', 'jsconfig.json']:
+            (self.dest / name).write_text('')
+        _, remove = installer.plan(self.source, self.dest)
+        self.assertEqual(remove, ['old.js'])
