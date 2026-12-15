@@ -1,198 +1,54 @@
-# Herdr AI Usage
+# Herdr Usage Pace
 
-AI subscription usage and reset timers for the **Herdr native desktop app**.
+短期の残量と週間の消費ペースを一画面で確認する、個人用 Herdr mod。
 
-A sidebar panel for Codex, Claude, Gemini chat, and Antigravity usage, with percentage
-bars, reset countdowns, exact local reset times, and a refresh button. Works with
-the Herdr desktop app, independently of Herdr TUI.
+- 上段：Codex / Claude / Antigravity の短期枠。バーは**残量**。
+- 下段：週間枠。バーは**使用量**。縦線は7日間の経過に合わせて進む。
+- 週間枠はリセットまで24時間を切ると「あと○時間○分でリセット」を常時表示する。
+- 使用量が縦線を越えた部分を黄色で表示。均等利用との比較であり、枯渇時刻の予測ではない。
+- リセット時刻不明・期限切れ・10分以上古い値・取得エラーには目安線を表示しない。
+- 取得できない短期枠は「未取得」。期限切れを「残り100%」とは扱わない。
+- 行をクリックすると、正確な値・リセット日時・最終取得日時を表示。
+- モデルごとの制限は別行。共通枠とモデル枠は合算しない。
 
-![Herdr window showing Codex reset credits and Claude Fable usage in the Plan usage sidebar](docs/plan-usage.png)
+## 配置と管理
 
-*Herdr with sample usage data. Five-hour rows appear when the provider reports them.*
+ソースはこのフォルダで管理し、個人用 `~/.config/herdr-app/mods/usage-pace/` にコピーする。
+Herdr 配布物・Agent Deck・既存 `plan-usage` を変更しない。
+別レイアウト `my-main-pace` は `my-main-usage` のコピーから作り、利用枠パネルだけを置き換える。
+戻す場合は `herdr-app do layout.switch --name my-main-usage`。
 
-## Install
-
-Tested with Herdr native app 0.1.11 on macOS Apple Silicon.
-
-Requirements: a running Herdr native app and Apple's Python 3.9+ at
-`/usr/bin/python3`, provided by Xcode or Xcode Command Line Tools. No Homebrew
-Python, pip packages, Node.js, or npm packages are needed to run the mod.
-
-Sign in to the providers you want to display. Codex and Claude use their
-installed CLIs; Antigravity uses its existing app sign-in. Gemini chat needs
-access to a signed-in Chrome session.
-
-Apple's developer-tools Python is not guaranteed on a clean macOS installation.
-If `/usr/bin/python3 --version` asks for developer tools, install Apple's
-[Command Line Tools](https://developer.apple.com/documentation/xcode/installing-the-command-line-tools).
-The installer deliberately configures `/usr/bin/python3` rather than a Python
-found on `PATH`.
-
-Download and extract a release ZIP, or clone:
+初回インストール（既存の同名ファイルがあれば中断）：
 
 ```sh
-git clone https://github.com/jmalicki/herdr-mod-ai-usage.git
-cd herdr-mod-ai-usage
+python3 install.py
+herdr-app check ~/.config/herdr-app/mods/usage-pace
+herdr-app do layout.switch --name my-main-pace
 ```
 
-Then install from that directory:
+キャッシュは `~/.config/herdr-app/data/usage-pace/`。利用枠のみを保存し、認証情報は保存しない。
+5分ごとに取得、手動更新は30秒のクールダウン。目安線・カウントダウンは1分ごとに更新。
+非表示中は自動取得を休止。初版は macOS の `/usr/bin/python3` を使用する。
+Antigravity は `agy usage --output-format stream-json` を優先し、CLI が未導入の場合だけ既存 App 取得処理を利用する。
+CLI の認証失敗時は黙って別の取得経路に切り替えない。
+
+## 検証
 
 ```sh
-/usr/bin/python3 install.py
-```
-
-This duplicates the `main` layout as `usage`, adds a sidebar panel, and switches
-to it. Shipped layouts and mods stay untouched. Previous personal files are
-backed up under `backups/`. Running the installer again updates this mod.
-The installed helper is self-contained in `~/.config/herdr-app/mods/plan-usage/`.
-Use `--base NAME --layout NAME` to choose another sidebar layout.
-
-To return to the standard interface:
-
-```sh
-herdr-app do layout.switch '{"name":"main"}'
-```
-
-Switching layouts stops this layout's panel and polling. To fully remove it,
-switch to another layout, then delete only `layouts/usage.json`,
-`mods/plan-usage/`, and `data/plan-usage/` from `~/.config/herdr-app/`.
-
-## Data and behavior
-
-### Display settings
-
-Click **Settings** beside **Plan usage** to show or hide each provider and its
-individual limits. Claude's **Fable · 7d** row is shown by default when Claude
-reports a separate Fable quota. Gemini chat and Antigravity start hidden.
-Enable the displays you want in this dialog. Hidden providers stop refreshing; their last cached limits remain
-available in the settings list so they can be restored.
-
-You can also toggle progress bars, reset countdowns, exact reset times, and
-last-updated labels. The countdown and reset date share a line when there is
-room and wrap onto two lines automatically in a narrower sidebar.
-Changes take effect immediately and persist across restarts in Herdr's shared
-state under `plan-usage.preferences`. Reinstalling preserves your selections.
-The panel measures its visible content and returns unused height to Spaces and
-Agents. At 310 logical pixels it stops growing and scrolls its own contents.
-Drag the divider immediately above Plan usage to set its height manually.
-That disables automatic fitting and retains your chosen size. Re-enable
-**Fit panel to content** in the panel's Settings to restore automatic sizing.
-
-Gemini chat and Antigravity are separate allowances. Legacy Gemini CLI is not
-included. Antigravity uses Google's OAuth and `retrieveUserQuotaSummary` APIs
-with the existing `~/.gemini/jetski-standalone-oauth-token` sign-in. Expired
-access tokens are refreshed in memory using the matching public OAuth client
-constants in the installed Antigravity binary. No tokens are printed, stored
-in quota caches, or written back to Antigravity. The app does not need to stay
-open. The current OAuth constant resolver supports Apple Silicon app binaries.
-
-Gemini chat uses the cookie-authenticated persisted GraphQL query behind
-`https://gemini.google.com/usage`. It reads Google session cookies from Chrome's
-`Default` profile and decrypts them in memory with Chrome Safe Storage in macOS
-Keychain, using Apple's CommonCrypto system library through Python's standard-library `ctypes`. It does not read chat history.
-These are internal Google interfaces, so changes upstream may require updates.
-
-### Connecting Gemini chat
-
-macOS can deny access to Chrome's Cookies database. If the panel reports
-that session access is blocked, Gemini chat cannot authenticate until that
-access is available. This is an OS privacy restriction, not an API parsing
-failure. Gemini chat is optional and disabled by default.
-
-To use automatic session discovery, sign in at `https://gemini.google.com/usage`
-in Chrome, grant the application running the helper (Herdr, or Terminal when
-running the collector yourself) access under **System Settings → Privacy &
-Security → Full Disk Access**, then relaunch that application and refresh.
-If macOS asks for Chrome Safe Storage Keychain access, that is used only to
-decrypt the matching Google cookies. Do not change permissions on Chrome's
-database or disable macOS privacy protections globally.
-
-Alternatively, a protected local file can supply a Cookie header explicitly:
-set `HERDR_USAGE_GEMINI_COOKIE_FILE` to its absolute path in the environment
-starting Herdr. The file must have mode `600`; cookies are read into memory
-and sent only to `gemini.google.com`, with redirects disabled. Treat this
-file as a credential, keep it outside this project, and never paste its
-contents into chat or commit it. Session expiry requires updating it.
-
-`HERDR_USAGE_CHROME_PROFILE='Profile 1'` selects a different Chrome profile.
-The reader uses only the selected profile and does not silently select another
-Google account. The quota belongs to that profile's default signed-in Google
-account, which may differ from the account signed into the native Gemini app.
-
-The Codex/Claude helper asks Codex's `account/rateLimits/read` and Claude Code's streaming
-`get_usage` control request. It sends no model prompts, starts no turns, reads no
-credential files, and does not modify your agent settings. Short-lived helpers
-use the CLIs' existing authentication and network connections. Claude helpers
-run in safe mode without hooks, customizations, MCP servers, or persisted sessions.
-The Claude control request is an internal interface and may change with CLI updates.
-
-The panel shows **account allowance percentages**, rather than a token balance
-or per-agent context meter. It displays only returned windows, including model
-specific limits; some accounts return a weekly window without a five-hour one.
-Quota resets belong to the provider and are not necessarily midnight.
-
-Each provider is queried every five minutes. The panel checks its cache and
-updates countdowns every minute. Refresh requests have a 30-second cooldown.
-The helper requests all providers concurrently, with bounded request timeouts,
-then terminates its own helper processes. It never terminates running agents.
-Failures preserve the last successful observation with an offline/stale label.
-After a cached window expires, its percentage is hidden until a new reading
-arrives; the panel never guesses that usage became zero.
-
-State is quota-only JSON under `~/.config/herdr-app/data/plan-usage/` with private
-file permissions. `CODEX_HOME` and `CLAUDE_CONFIG_DIR` are honored by the CLIs.
-`HERDR_USAGE_CODEX_BIN` and `HERDR_USAGE_CLAUDE_BIN` override executable discovery.
-This panel reads accounts on the local computer; SSH agents' separate accounts
-are not included.
-
-## Verify
-
-```sh
+node --test tests/model.test.mjs
 /usr/bin/python3 -m unittest discover -s tests -v
-node --test tests/preferences.test.mjs
-/usr/bin/python3 build_release.py
-/usr/bin/python3 collector.py --force
-herdr-app check ~/.config/herdr-app/mods/plan-usage
-herdr-app status
 ```
 
-Protocol references:
+2026-12-14 の確認結果：JavaScript 7件、Python 23件のテスト成功。
+起動中の Herdr で3サービスの取得、週間目安線、超過部分、全行の表示を確認し、`status.errors` は空。
+既存 Agent Deck / plan-usage / レイアウト / キー設定の28ファイルはハッシュ一致、既存9ターミナルも維持。
+専用 `herdr-app check` はこの実行環境の macOS launchd / NSWorkspace 制限で起動できず、未完了。
+通常の端末から上記 check コマンドを実行すれば再検証できる。
 
-- [Codex app-server](https://learn.chatgpt.com/docs/app-server)
-- [Claude status-line quota fields](https://code.claude.com/docs/en/statusline)
-- [Claude get_usage interoperability reference](https://github.com/VHemanth45/herdr_agents_tracker/blob/main/usage_tracker/providers/claude.py)
-- [Herdr native guide](https://herdr.dev/guide/)
-- [Gemini chat API interoperability notes](https://github.com/steipete/CodexBar/blob/main/docs/gemini.md)
-- [Antigravity API interoperability notes](https://github.com/steipete/CodexBar/blob/main/docs/antigravity.md)
+## 出典
 
-
-## Architecture and releases
-
-This is source code loaded by Herdr, not a Swift application. The interface
-uses JavaScript and Herdr's native GPUI components. Python helpers collect
-quotas and install the mod. There is no compilation or signing step.
-
-CI runs the tests on macOS and Linux with Python 3.9, 3.13 and 3.15, plus
-Node.js 24 for the JavaScript development tests. A separate macOS job tests
-Apple's `/usr/bin/python3` directly without installing another Python.
-
-Native integration jobs download checksum-verified Herdr GUI/core 0.1.11 on
-macOS ARM64, Linux x64 and Linux ARM64. They install the release ZIP into an
-isolated profile, run the actual helper against synthetic cached quotas, and
-exercise native rendering, narrow/wide sidebars, manual panel resizing,
-automatic fitting and the settings dialog. Linux uses a virtual X11 desktop
-and Mesa software Vulkan; macOS uses its native window and Apple Python.
-Screenshots, status and observations are retained as CI artifacts. A test-only
-subclass observes the shipped view; it is excluded from release archives.
-These tests need no provider accounts and do not test live authentication,
-provider API availability, mouse dragging or Windows GUI behavior.
-
-Pushing a `v*` tag matching `VERSION` runs the tests and creates a GitHub
-release containing an installable source ZIP and SHA-256 checksum. Nothing
-is published by running the installer or building an archive locally.
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development and release steps.
-
-## License and acknowledgments
-
-MIT. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-This is an independent community mod for Herdr.
+collector.py / google_api.py / compat.py と Python テストは
+[jmalicki/herdr-mod-ai-usage](https://github.com/jmalicki/herdr-mod-ai-usage)
+の `fef588a83e135bb71d3538662f538961ee0bffbe` をベースに Antigravity CLI 対応を追加。
+ライセンスと第三者表記は `mods/usage-pace/LICENSE` と `THIRD_PARTY_NOTICES.md` に同梱。
+UI と表示ロジックは新規実装。upstream のアップデートは自動適用しない。

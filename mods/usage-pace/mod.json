@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "palette": [
+    { "command": "usage-pace.refresh", "title": "利用枠を更新" }
+  ]
+}
