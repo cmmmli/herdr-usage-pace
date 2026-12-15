@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WEEK, duration, reading, sections } from '../mods/usage-pace/model.js';
+import { WEEK, detail, duration, reading, sections } from '../mods/usage-pace/model.js';
 const now = 1797230000;
 const provider = { name: 'Codex', observed_at: now, error: null };
 const row = { label: '7d', used: 70, resets_at: now + 5 * 86400 };
@@ -59,4 +59,10 @@ test('group across providers by time window and preserve unknown short quotas', 
   assert.deepEqual(data.weekly.map(r => r.name), ['Codex', 'Claude · Fable', 'Antigravity · Claude/GPT']);
   assert.equal(duration('Gemini · 5h'), 18000);
   assert.equal(duration('Spend'), null);
+});
+
+test('a missing reading is not called reference data in its detail', () => {
+  const missing = reading({ name: 'Codex', windows: [] }, null, now);
+  assert.equal(missing.used, null);
+  assert.doesNotMatch(detail(missing), /参考値/);
 });

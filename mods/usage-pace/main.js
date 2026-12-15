@@ -72,15 +72,15 @@ export default class UsagePace extends View {
     const unavailable = row.used === null;
     const untilReset = row.reset === null ? null : row.reset - Date.now() / 1000;
     const resetSoon = weekly && untilReset > 0 && untilReset < 86400;
-    const value = unavailable ? "未取得" : weekly ? `${Math.round(row.used)}%` : `残り ${Math.floor(row.remaining)}%`;
-    const status = row.expired ? row.resetText : row.stale ? "更新待ち · 参考値" : !row.row ? "短期枠の情報なし" : resetSoon ? `${row.resetText}でリセット` : row.resetText;
+    const value = unavailable ? "未取得" : weekly ? `${Math.round(row.used)}%` : `残り ${Math.floor(row.remaining + 1e-9)}%`;
+    const status = row.expired ? row.resetText : row.stale && !unavailable ? "更新待ち · 参考値" : !row.row ? "短期枠の情報なし" : resetSoon ? `${row.resetText}でリセット` : row.resetText;
     const statusLine = !row.expired && !row.stale && row.row && untilReset > 0
       ? h_flex().gap(2).items_center().accessibility_label(status)
         .child(text("あと", t.dim, 9))
         .child(text(row.resetText.slice(2), t.muted, 10))
         .when(resetSoon, el => el.child(text("でリセット", t.dim, 9)))
-      : text(status, row.stale || row.expired ? t.ansi3 : t.dim, 9);
-    const label = row.row && !weekly && row.seconds !== 18000 ? `${row.name} · ${row.row.label}` : row.name;
+      : text(status, (row.stale && !unavailable) || row.expired ? t.ansi3 : t.dim, 9);
+    const label = row.row && !weekly && row.seconds !== 18000 ? `${row.provider} · ${row.row.label}` : row.name;
     return v_flex().id(`pace-${weekly ? "week" : "short"}-${index}`).gap(2).flex_shrink_0()
       .tooltip(detail(row)).on_click(() => this.showDetail(row))
       .child(h_flex().justify_between().gap(5).items_center()

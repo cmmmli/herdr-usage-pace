@@ -63,6 +63,6 @@ export function detail(row) {
     `リセット ${exactTime(row.reset)}`,
     row.elapsed === null ? "時間の目安線なし" : `期間の経過 ${row.elapsed.toFixed(1)}%（均等利用の目安）`,
     `最終取得 ${exactTime(row.observedAt)}`,
-    row.stale ? "更新できていないため参考値" : "",
+    row.stale && row.used !== null ? "更新できていないため参考値" : "",
     row.error || ""].filter(Boolean).join("\n");
 }

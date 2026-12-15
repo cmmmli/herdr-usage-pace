@@ -30,3 +30,8 @@ class InstallTests(unittest.TestCase):
             (self.dest / name).write_text('')
         _, remove = installer.plan(self.source, self.dest)
         self.assertEqual(remove, ['old.js'])
+
+    def test_generated_files_in_the_source_are_not_copied(self):
+        (self.source / 'gpui-kit.d.ts').write_text('')
+        copy, _ = installer.plan(self.source, self.dest)
+        self.assertNotIn('gpui-kit.d.ts', copy)
